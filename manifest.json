@@ -1,0 +1,23 @@
+{
+  "name": "아랑이 주간 등하원표",
+  "short_name": "아랑이 등하원표",
+  "description": "빠른/늦은 등원과 4시·6시·직접하원을 선택해 일주일 스케쥴표를 만드는 간단한 웹앱",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#f59e0b",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f59e0b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="아랑이 등하원표" />
+  <title>아랑이 주간 등하원표</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --soft: #f8fafc;
+      --text: #0f172a;
+      --sub: #64748b;
+      --border: #e2e8f0;
+      --early: #ea580c;
+      --early-bg: #fff7ed;
+      --early-bd: #fdba74;
+      --late: #2563eb;
+      --late-bg: #eff6ff;
+      --late-bd: #93c5fd;
+      --pick4: #059669;
+      --pick4-bg: #ecfdf5;
+      --pick4-bd: #6ee7b7;
+      --pick6: #7c3aed;
+      --pick6-bg: #f5f3ff;
+      --pick6-bd: #c4b5fd;
+      --direct: #be123c;
+      --direct-bg: #fff1f2;
+      --direct-bd: #fda4af;
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px 14px 40px;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 580px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .head h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .week-nav {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .nav-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .nav-btn:hover { background: var(--soft); }
+    .nav-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+    .week-range {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--sub);
+      margin-bottom: 12px;
+    }
+
+    .day-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .day-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: var(--soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .day-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .day-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .today-chip {
+      font-size: 11px;
+      font-weight: 800;
+      background: #f59e0b;
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .off-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--sub);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .off-toggle.active {
+      background: #475569;
+      color: #fff;
+      border-color: #475569;
+    }
+
+    .opt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .opt-label {
+      width: 34px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--sub);
+      flex-shrink: 0;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      flex: 1;
+      min-width: 72px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--sub);
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      transition: all 0.12s;
+    }
+
+    .pill-btn.on-early { background: var(--early-bg); border-color: var(--early); color: var(--early); }
+    .pill-btn.on-late { background: var(--late-bg); border-color: var(--late); color: var(--late); }
+    .pill-btn.on-p4 { background: var(--pick4-bg); border-color: var(--pick4); color: var(--pick4); }
+    .pill-btn.on-p6 { background: var(--pick6-bg); border-color: var(--pick6); color: var(--pick6); }
+    .pill-btn.on-direct { background: var(--direct-bg); border-color: var(--direct); color: var(--direct); }
+
+    .direct-time-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 42px;
+      margin-top: -2px;
+    }
+
+    .direct-time-wrap span {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--direct);
+    }
+
+    .direct-time-input {
+      border: 1px solid var(--direct-bd);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+
+    .day-box.is-off .opt-row,
+    .day-box.is-off .direct-time-wrap {
+      display: none;
+    }
+
+    /* Schedule Table */
+    .table-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .table-head h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .table-sub {
+      font-size: 12.5px;
+      color: var(--sub);
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+    }
+
+    th {
+      background: #0f172a;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    td {
+      padding: 11px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .td-day { font-weight: 800; background: var(--soft); width: 26%; }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .b-early { background: var(--early-bg); color: var(--early); border: 1px solid var(--early-bd); }
+    .b-late { background: var(--late-bg); color: var(--late); border: 1px solid var(--late-bd); }
+    .b-p4 { background: var(--pick4-bg); color: var(--pick4); border: 1px solid var(--pick4-bd); }
+    .b-p6 { background: var(--pick6-bg); color: var(--pick6); border: 1px solid var(--pick6-bd); }
+    .b-direct { background: var(--direct-bg); color: var(--direct); border: 1px solid var(--direct-bd); }
+    .b-off { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 420px) {
+      .actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .act-btn {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .act-btn.link { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .act-btn.kakao { background: #fee500; border-color: #eab308; color: #191919; }
+    .act-btn.img { background: #0f172a; border-color: #0f172a; color: #fff; }
+
+    .shared-banner {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .shared-banner.show { display: block; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(14px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Image preview modal (100% compatible with KakaoTalk / iOS / Android) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 800;
+    }
+
+    .modal-close {
+      border: none;
+      background: #f1f5f9;
+      color: #334155;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .modal-hint {
+      margin: 0;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    .modal-btns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .modal-btns.single {
+      grid-template-columns: 1fr;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shared-banner" id="sharedBanner">📩 공유받은 주간 스케쥴표를 불러왔어요! (수정 후 다시 공유할 수 있어요)</div>
+
+    <section class="card">
+      <div class="head">
+        <h1>🚌 아랑이 주간 등하원 입력</h1>
+        <div class="week-nav">
+          <button type="button" class="nav-btn" id="prevBtn">‹</button>
+          <button type="button" class="nav-btn" id="thisBtn">이번 주</button>
+          <button type="button" class="nav-btn" id="nextBtn">다음 주</button>
+          <button type="button" class="nav-btn" id="nextArrBtn">›</button>
+        </div>
+      </div>
+      <div class="week-range" id="weekRange"></div>
+      <div class="day-list" id="dayList"></div>
+    </section>
+
+    <section class="card">
+      <div class="table-head">
+        <h2>📋 아랑이 일주일 스케쥴표</h2>
+        <span class="table-sub" id="tableSub"></span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>날짜</th>
+            <th>등원</th>
+            <th>하원</th>
+          </tr>
+        </thead>
+        <tbody id="scheduleBody"></tbody>
+      </table>
+
+      <div class="actions">
+        <button type="button" class="act-btn link" id="shareLinkBtn">🔗 링크 공유</button>
+        <button type="button" class="act-btn kakao" id="copyBtn">💬 카톡 복사</button>
+        <button type="button" class="act-btn img" id="imgBtn">🖼️ 이미지 저장</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="imgModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🖼️ 아랑이 주간 스케쥴표 이미지</h3>
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="닫기">✕</button>
+      </div>
+      <img id="previewImg" class="modal-img" alt="아랑이 주간 등하원 스케쥴표" />
+      <p class="modal-hint">📱 카톡·모바일에서는 위 이미지를 <strong>꾹 눌러서 '이미지 저장'</strong> 하시면 가장 확실해요!</p>
+      <div class="modal-btns" id="modalBtns">
+        <button type="button" class="act-btn kakao" id="shareImgFileBtn">📤 사진 공유 / 저장</button>
+        <button type="button" class="act-btn img" id="downloadImgBtn">⬇️ PNG 다운로드</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+      const STORAGE_KEY = 'arang_simple_schedule_v2';
+
+      function fmtYMD(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function fmtMD(d) {
+        return `${d.getMonth() + 1}/${d.getDate()}`;
+      }
+      function addDays(d, n) {
+        const c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        c.setDate(c.getDate() + n);
+        return c;
+      }
+      function getMonday(d) {
+        const day = d.getDay();
+        return addDays(d, day === 0 ? -6 : 1 - day);
+      }
+      function defaultMonday() {
+        const now = new Date();
+        const mon = getMonday(now);
+        return (now.getDay() === 0 || now.getDay() === 6) ? addDays(mon, 7) : mon;
+      }
+      function loadStore() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+      }
+      function saveStore(obj) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); } catch {}
+      }
+
+      let weeks = loadStore();
+      let monday = defaultMonday();
+
+      function parseYMD(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      // Load schedule from shared URL (?w=2026-12-21&d=e-4,l-6,e-d1730,l-4,x)
+      function applySharedLink() {
+        const params = new URLSearchParams(window.location.search);
+        const w = params.get('w');
+        const d = params.get('d');
+        if (!w || !d || !/^\d{4}-\d{2}-\d{2}$/.test(w)) return false;
+
+        monday = getMonday(parseYMD(w));
+        const tokens = d.split(',');
+        const parsed = [];
+        for (let i = 0; i < 5; i++) {
+          const tok = tokens[i] || 'e-4';
+          if (tok === 'x') {
+            parsed.push({ off: true, inType: 'early', outType: '4pm', directTime: '17:00' });
+            continue;
+          }
+          const [inPart, outPart] = tok.split('-');
+          const inType = inPart === 'l' ? 'late' : 'early';
+          let outType = '4pm';
+          let directTime = '17:00';
+          if (outPart === '6') {
+            outType = '6pm';
+          } else if (outPart && outPart.startsWith('d') && outPart.length === 5) {
+            outType = 'direct';
+            directTime = `${outPart.slice(1, 3)}:${outPart.slice(3, 5)}`;
+          }
+          parsed.push({ off: false, inType, outType, directTime });
+        }
+        weeks[fmtYMD(monday)] = parsed;
+        saveStore(weeks);
+        return true;
+      }
+
+      function buildShareUrl() {
+        const data = getWeekData();
+        const encoded = data.map((item) => {
+          if (item.off) return 'x';
+          const inC = item.inType === 'late' ? 'l' : 'e';
+          let outC = '4';
+          if (item.outType === '6pm') outC = '6';
+          else if (item.outType === 'direct') {
+            const clean = (item.directTime || '17:00').replace(':', '');
+            outC = 'd' + (clean.length === 4 ? clean : '1700');
+          }
+          return `${inC}-${outC}`;
+        }).join(',');
+
+        const base = window.location.href.split('?')[0].split('#')[0];
+        return `${base}?w=${fmtYMD(monday)}&d=${encoded}`;
+      }
+
+      const openedFromShare = applySharedLink();
+      if (openedFromShare) {
+        document.getElementById('sharedBanner').classList.add('show');
+      }
+
+      function getWeekData() {
+        const k = fmtYMD(monday);
+        if (!weeks[k]) {
+          weeks[k] = Array.from({ length: 5 }, (_, i) => ({
+            off: false,
+            inType: i % 2 === 0 ? 'early' : 'late', // 'early'(07:55) | 'late'(08:27)
+            outType: '4pm',                         // '4pm' | '6pm' | 'direct'
+            directTime: '17:00'
+          }));
+        }
+        return weeks[k];
+      }
+
+      function rangeText() {
+        const s = monday, e = addDays(monday, 4);
+        return `${s.getFullYear()}.${String(s.getMonth() + 1).padStart(2, '0')}.${String(s.getDate()).padStart(2, '0')}(월) ~ ${String(e.getMonth() + 1).padStart(2, '0')}.${String(e.getDate()).padStart(2, '0')}(금)`;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2000);
+      }
+
+      function outLabel(item) {
+        if (item.off) return '-';
+        if (item.outType === '4pm') return '4시 하원';
+        if (item.outType === '6pm') return '6시 하원';
+        return `직접하원 ${item.directTime || '17:00'}`;
+      }
+
+      function renderTable() {
+        const data = getWeekData();
+        document.getElementById('tableSub').textContent = `${fmtMD(monday)} ~ ${fmtMD(addDays(monday, 4))}`;
+        const tbody = document.getElementById('scheduleBody');
+        tbody.innerHTML = '';
+
+        for (let i = 0; i < 5; i++) {
+          const d = addDays(monday, i);
+          const item = data[i];
+          const tr = document.createElement('tr');
+
+          if (item.off) {
+            tr.innerHTML = `
+              <td class="td-day">${fmtMD(d)} (${DOW[d.getDay()]})</td>
+              <td colspan="2"><span class="badge b-off">휴원 · 미등원</span></td>
+            `;
+          } else {
+            const inBadge = item.inType === 'early'
+              ? '<span class="badge b-early">빠른차 07:55</span>'
+              : '<span class="badge b-late">늦은차 08:27</span>';
+
+            const outBadge = item.outType === '4pm'
+              ? '<span class="badge b-p4">4시 하원</span>'
+              : item.outType === '6pm'
+                ? '<span class="badge b-p6">6시 하원</span>'
+                : `<span class="badge b-direct">직접하원 ${item.directTime || '17:00'}</span>`;
+
+            tr.innerHTML = `
+              <td class="td-day">${fmtMD(d)} (${DOW[d.getDay()]})</td>
+              <td>${inBadge}</td>
+              <td>${outBadge}</td>
+            `;
+          }
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderAll() {
+        const data = getWeekData();
+        const todayKey = fmtYMD(new Date());
+        const curKey = fmtYMD(monday);
+        const thisKey = fmtYMD(getMonday(new Date()));
+        const nextKey = fmtYMD(addDays(getMonday(new Date()), 7));
+
+        document.getElementById('weekRange').textContent = rangeText();
+        document.getElementById('thisBtn').classList.toggle('active', curKey === thisKey);
+        document.getElementById('nextBtn').classList.toggle('active', curKey === nextKey);
+
+        const list = document.getElementById('dayList');
+        list.innerHTML = '';
+
+        for (let i = 0; i < 5; i++) {
+          const d = addDays(monday, i);
+          const item = data[i];
+          const isToday = fmtYMD(d) === todayKey;
+
+          const box = document.createElement('div');
+          box.className = 'day-box' + (item.off ? ' is-off' : '');
+          box.innerHTML = `
+            <div class="day-title-row">
+              <div class="day-name">
+                <span>${fmtMD(d)} (${DOW[d.getDay()]})</span>
+                ${isToday ? '<span class="today-chip">오늘</span>' : ''}
+              </div>
+              <button type="button" class="off-toggle ${item.off ? 'active' : ''}" data-off="${i}">
+                ${item.off ? '휴원 해제' : '휴원'}
+              </button>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">등원</span>
+              <div class="btn-group">
+                <button type="button" class="pill-btn ${item.inType === 'early' ? 'on-early' : ''}" data-day="${i}" data-in="early">빠른 07:55</button>
+                <button type="button" class="pill-btn ${item.inType === 'late' ? 'on-late' : ''}" data-day="${i}" data-in="late">늦은 08:27</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">하원</span>
+              <div class="btn-group">
+                <button type="button" class="pill-btn ${item.outType === '4pm' ? 'on-p4' : ''}" data-day="${i}" data-out="4pm">4시</button>
+                <button type="button" class="pill-btn ${item.outType === '6pm' ? 'on-p6' : ''}" data-day="${i}" data-out="6pm">6시</button>
+                <button type="button" class="pill-btn ${item.outType === 'direct' ? 'on-direct' : ''}" data-day="${i}" data-out="direct">직접하원</button>
+              </div>
+            </div>
+
+            ${item.outType === 'direct' ? `
+              <div class="direct-time-wrap">
+                <span>하원 시간</span>
+                <input type="time" class="direct-time-input" data-dtime="${i}" value="${item.directTime || '17:00'}" />
+              </div>
+            ` : ''}
+          `;
+          list.appendChild(box);
+        }
+
+        renderTable();
+      }
+
+      function buildKakaoText() {
+        const data = getWeekData();
+        const lines = [`🚌 아랑이 주간 등하원표 (${fmtMD(monday)}~${fmtMD(addDays(monday, 4))})`, ''];
+        for (let i = 0; i < 5; i++) {
+          const d = addDays(monday, i);
+          const item = data[i];
+          if (item.off) {
+            lines.push(`• ${fmtMD(d)}(${DOW[d.getDay()]}) 휴원`);
+          } else {
+            const inTxt = item.inType === 'early' ? '07:55(빠른)' : '08:27(늦은)';
+            lines.push(`• ${fmtMD(d)}(${DOW[d.getDay()]}) 등원 ${inTxt} / ${outLabel(item)}`);
+          }
+        }
+        return lines.join('\n');
+      }
+
+      function drawRR(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      let latestPngDataUrl = '';
+      let latestPngBlob = null;
+      let latestPngName = 'arang-schedule.png';
+
+      function triggerDataUrlDownload(dataUrl, filename) {
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function savePng() {
+        const data = getWeekData();
+        const W = 780, H = 680;
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        const font = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, W, H);
+        drawRR(ctx, 24, 24, W - 48, H - 48, 24);
+        ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Title bar
+        ctx.fillStyle = '#0f172a';
+        drawRR(ctx, 24, 24, W - 48, 118, 24);
+        ctx.fill();
+        ctx.fillRect(24, 110, W - 48, 32);
+
+        ctx.fillStyle = '#fff'; ctx.font = `800 32px ${font}`;
+        ctx.fillText('🚌 아랑이 주간 등하원표', 56, 80);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = `600 20px ${font}`;
+        ctx.fillText(rangeText(), 56, 118);
+
+        // Column headers
+        const yHead = 186;
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(48, 158, W - 96, 44);
+        ctx.fillStyle = '#475569'; ctx.font = `800 19px ${font}`; ctx.textAlign = 'center';
+        ctx.fillText('날짜', 142, yHead);
+        ctx.fillText('등원', 380, yHead);
+        ctx.fillText('하원', 606, yHead);
+
+        // 5 rows
+        let y = 202;
+        const rowH = 84;
+        for (let i = 0; i < 5; i++) {
+          const d = addDays(monday, i);
+          const item = data[i];
+          if (i > 0) {
+            ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(W - 48, y);
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          ctx.fillStyle = '#0f172a'; ctx.font = `800 23px ${font}`; ctx.textAlign = 'center';
+          ctx.fillText(`${fmtMD(d)} (${DOW[d.getDay()]})`, 142, y + 50);
+
+          if (item.off) {
+            drawRR(ctx, 360, y + 20, 240, 44, 22);
+            ctx.fillStyle = '#f1f5f9'; ctx.fill();
+            ctx.fillStyle = '#64748b'; ctx.font = `800 20px ${font}`;
+            ctx.fillText('휴원 · 미등원', 480, y + 49);
+          } else {
+            // In badge
+            drawRR(ctx, 272, y + 20, 216, 44, 22);
+            ctx.fillStyle = item.inType === 'early' ? '#fff7ed' : '#eff6ff'; ctx.fill();
+            ctx.strokeStyle = item.inType === 'early' ? '#fdba74' : '#93c5fd'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = item.inType === 'early' ? '#ea580c' : '#2563eb'; ctx.font = `800 21px ${font}`;
+            ctx.fillText(item.inType === 'early' ? '빠른차 07:55' : '늦은차 08:27', 380, y + 49);
+
+            // Out badge
+            drawRR(ctx, 502, y + 20, 208, 44, 22);
+            if (item.outType === '4pm') {
+              ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#6ee7b7'; ctx.stroke(); ctx.fillStyle = '#059669';
+            } else if (item.outType === '6pm') {
+              ctx.fillStyle = '#f5f3ff'; ctx.fill(); ctx.strokeStyle = '#c4b5fd'; ctx.stroke(); ctx.fillStyle = '#7c3aed';
+            } else {
+              ctx.fillStyle = '#fff1f2'; ctx.fill(); ctx.strokeStyle = '#fda4af'; ctx.stroke(); ctx.fillStyle = '#be123c';
+            }
+            ctx.font = `800 20px ${font}`;
+            ctx.fillText(outLabel(item), 606, y + 49);
+          }
+          y += rowH;
+        }
+
+        // Always build standard PNG data URL + ASCII filename (avoids KakaoTalk/mobile blob bug)
+        latestPngName = `arang-schedule-${fmtYMD(monday)}.png`;
+        latestPngDataUrl = canvas.toDataURL('image/png');
+        latestPngBlob = null;
+
+        const isKakao = /KAKAOTALK/i.test(navigator.userAgent);
+        const dlBtn = document.getElementById('downloadImgBtn');
+        dlBtn.style.display = isKakao ? 'none' : '';
+
+        const shareBtn = document.getElementById('shareImgFileBtn');
+        const modalBtns = document.getElementById('modalBtns');
+        shareBtn.style.display = 'none';
+        modalBtns.classList.add('single');
+
+        canvas.toBlob((blob) => {
+          latestPngBlob = blob;
+          let canFileShare = false;
+          try {
+            canFileShare = !!(blob && navigator.canShare && navigator.canShare({
+              files: [new File([blob], latestPngName, { type: 'image/png' })]
+            }));
+          } catch {}
+          shareBtn.style.display = canFileShare ? '' : 'none';
+          const visibleCount = (canFileShare ? 1 : 0) + (isKakao ? 0 : 1);
+          modalBtns.style.display = visibleCount === 0 ? 'none' : '';
+          modalBtns.classList.toggle('single', visibleCount === 1);
+        }, 'image/png');
+
+        document.getElementById('previewImg').src = latestPngDataUrl;
+        document.getElementById('imgModal').classList.add('open');
+
+        // On PC browsers, also trigger direct PNG download immediately
+        const isMobile = /Android|iPhone|iPad|iPod|KAKAOTALK/i.test(navigator.userAgent);
+        if (!isMobile) {
+          triggerDataUrlDownload(latestPngDataUrl, latestPngName);
+          showToast('PNG 이미지를 저장했어요!');
+        }
+      }
+
+      // Events
+      document.getElementById('prevBtn').addEventListener('click', () => { monday = addDays(monday, -7); renderAll(); });
+      document.getElementById('nextArrBtn').addEventListener('click', () => { monday = addDays(monday, 7); renderAll(); });
+      document.getElementById('thisBtn').addEventListener('click', () => { monday = getMonday(new Date()); renderAll(); });
+      document.getElementById('nextBtn').addEventListener('click', () => { monday = addDays(getMonday(new Date()), 7); renderAll(); });
+
+      document.getElementById('dayList').addEventListener('click', (e) => {
+        const data = getWeekData();
+        const offBtn = e.target.closest('[data-off]');
+        if (offBtn) {
+          const i = Number(offBtn.dataset.off);
+          data[i].off = !data[i].off;
+          saveStore(weeks);
+          renderAll();
+          return;
+        }
+        const inBtn = e.target.closest('[data-in]');
+        if (inBtn) {
+          data[Number(inBtn.dataset.day)].inType = inBtn.dataset.in;
+          saveStore(weeks);
+          renderAll();
+          return;
+        }
+        const outBtn = e.target.closest('[data-out]');
+        if (outBtn) {
+          data[Number(outBtn.dataset.day)].outType = outBtn.dataset.out;
+          saveStore(weeks);
+          renderAll();
+        }
+      });
+
+      document.getElementById('dayList').addEventListener('input', (e) => {
+        const inp = e.target.closest('[data-dtime]');
+        if (!inp) return;
+        const data = getWeekData();
+        data[Number(inp.dataset.dtime)].directTime = inp.value;
+        saveStore(weeks);
+        renderTable();
+      });
+
+      async function copyText(txt, okMsg) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+            showToast(okMsg);
+            return;
+          }
+        } catch {}
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(okMsg); } catch {}
+        document.body.removeChild(ta);
+      }
+
+      document.getElementById('shareLinkBtn').addEventListener('click', async () => {
+        const url = buildShareUrl();
+        const text = buildKakaoText();
+        if (window.location.protocol !== 'file:' && navigator.share) {
+          try {
+            await navigator.share({
+              title: `아랑이 주간 등하원표 (${fmtMD(monday)}~${fmtMD(addDays(monday, 4))})`,
+              text,
+              url
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        copyText(url, '스케쥴 링크를 복사했어요! 윤지님 카톡에 붙여넣기 하세요.');
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        copyText(buildKakaoText(), '카톡 공유 문구를 복사했어요!');
+      });
+
+      document.getElementById('imgBtn').addEventListener('click', savePng);
+
+      const imgModal = document.getElementById('imgModal');
+      document.getElementById('closeModalBtn').addEventListener('click', () => imgModal.classList.remove('open'));
+      imgModal.addEventListener('click', (e) => {
+        if (e.target === imgModal) imgModal.classList.remove('open');
+      });
+
+      document.getElementById('downloadImgBtn').addEventListener('click', () => {
+        if (!latestPngDataUrl) return;
+        triggerDataUrlDownload(latestPngDataUrl, latestPngName);
+        showToast('PNG 파일을 다운로드했어요!');
+      });
+
+      document.getElementById('shareImgFileBtn').addEventListener('click', async () => {
+        if (!latestPngBlob) return;
+        const file = new File([latestPngBlob], latestPngName, { type: 'image/png' });
+        try {
+          await navigator.share({
+            title: '아랑이 주간 등하원표',
+            files: [file]
+          });
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            showToast('위 이미지를 꾹 눌러서 저장해 주세요!');
+          }
+        }
+      });
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
