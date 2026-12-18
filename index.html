@@ -267,10 +267,27 @@
       font-family: inherit;
     }
 
-    .day-box.is-off .opt-row,
-    .day-box.is-off .direct-time-wrap,
-    .day-box.is-off .who-custom-wrap {
+    .opt-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .opt-group + .opt-group {
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .day-box.is-off .opt-group {
       display: none;
+    }
+
+    .cell-stack {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
     }
 
     /* Schedule Table */
@@ -514,7 +531,6 @@
             <th>날짜</th>
             <th>등원</th>
             <th>하원</th>
-            <th>담당</th>
           </tr>
         </thead>
         <tbody id="scheduleBody"></tbody>
@@ -589,7 +605,22 @@
         return (s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       }
 
-      // Load schedule from shared URL (?w=2026-12-21&d=e-4-m,l-6-d,e-d1730-c할머니,l-4-m,x)
+      function decodeWho(part) {
+        if (part === 'd') return { type: 'dad', custom: '' };
+        if (part && part.startsWith('c')) {
+          try { return { type: 'custom', custom: decodeURIComponent(part.slice(1)) }; }
+          catch { return { type: 'custom', custom: part.slice(1) }; }
+        }
+        return { type: 'mom', custom: '' };
+      }
+
+      function encodeWho(type, custom) {
+        if (type === 'dad') return 'd';
+        if (type === 'custom') return 'c' + encodeURIComponent((custom || '').replace(/,/g, ' ').trim());
+        return 'm';
+      }
+
+      // Load schedule from shared URL (?w=2026-12-21&d=e-d-4-m,l-m-6-d,e-d-d1730-c할머니,l-m-4-m,x)
       function applySharedLink() {
         const params = new URLSearchParams(window.location.search);
         const w = params.get('w');
@@ -600,17 +631,33 @@
         const tokens = d.split(',');
         const parsed = [];
         for (let i = 0; i < 5; i++) {
-          const tok = tokens[i] || 'e-4-m';
+          const tok = tokens[i] || 'e-m-4-m';
           if (tok === 'x') {
-            parsed.push({ off: true, inType: 'early', outType: '4pm', directTime: '17:00', whoType: 'mom', whoCustom: '' });
+            parsed.push({
+              off: true,
+              inType: 'early', inWhoType: 'mom', inWhoCustom: '',
+              outType: '4pm', directTime: '17:00', outWhoType: 'mom', outWhoCustom: ''
+            });
             continue;
           }
           const parts = tok.split('-');
-          const inPart = parts[0];
-          const outPart = parts[1];
-          const whoPart = parts.slice(2).join('-');
+          const inType = parts[0] === 'l' ? 'late' : 'early';
 
-          const inType = inPart === 'l' ? 'late' : 'early';
+          let inWho = { type: 'mom', custom: '' };
+          let outPart = '4';
+          let outWho = { type: 'mom', custom: '' };
+
+          if (parts.length >= 4) {
+            // New 4-part format: in-inWho-out-outWho
+            inWho = decodeWho(parts[1]);
+            outPart = parts[2];
+            outWho = decodeWho(parts.slice(3).join('-'));
+          } else {
+            // Backward-compatible 2 or 3-part format: in-out[-outWho]
+            outPart = parts[1];
+            outWho = decodeWho(parts.slice(2).join('-'));
+          }
+
           let outType = '4pm';
           let directTime = '17:00';
           if (outPart === '6') {
@@ -620,15 +667,16 @@
             directTime = `${outPart.slice(1, 3)}:${outPart.slice(3, 5)}`;
           }
 
-          let whoType = 'mom';
-          let whoCustom = '';
-          if (whoPart === 'd') {
-            whoType = 'dad';
-          } else if (whoPart && whoPart.startsWith('c')) {
-            whoType = 'custom';
-            try { whoCustom = decodeURIComponent(whoPart.slice(1)); } catch { whoCustom = whoPart.slice(1); }
-          }
-          parsed.push({ off: false, inType, outType, directTime, whoType, whoCustom });
+          parsed.push({
+            off: false,
+            inType,
+            inWhoType: inWho.type,
+            inWhoCustom: inWho.custom,
+            outType,
+            directTime,
+            outWhoType: outWho.type,
+            outWhoCustom: outWho.custom
+          });
         }
         weeks[fmtYMD(monday)] = parsed;
         saveStore(weeks);
@@ -640,18 +688,15 @@
         const encoded = data.map((item) => {
           if (item.off) return 'x';
           const inC = item.inType === 'late' ? 'l' : 'e';
+          const inWhoC = encodeWho(item.inWhoType, item.inWhoCustom);
           let outC = '4';
           if (item.outType === '6pm') outC = '6';
           else if (item.outType === 'direct') {
             const clean = (item.directTime || '17:00').replace(':', '');
             outC = 'd' + (clean.length === 4 ? clean : '1700');
           }
-          let whoC = 'm';
-          if (item.whoType === 'dad') whoC = 'd';
-          else if (item.whoType === 'custom') {
-            whoC = 'c' + encodeURIComponent((item.whoCustom || '').replace(/,/g, ' ').trim());
-          }
-          return `${inC}-${outC}-${whoC}`;
+          const outWhoC = encodeWho(item.outWhoType, item.outWhoCustom);
+          return `${inC}-${inWhoC}-${outC}-${outWhoC}`;
         }).join(',');
 
         const base = window.location.href.split('?')[0].split('#')[0];
@@ -668,17 +713,21 @@
         if (!weeks[k]) {
           weeks[k] = Array.from({ length: 5 }, (_, i) => ({
             off: false,
-            inType: i % 2 === 0 ? 'early' : 'late', // 'early'(07:55) | 'late'(08:27)
-            outType: '4pm',                         // '4pm' | '6pm' | 'direct'
+            inType: i % 2 === 0 ? 'early' : 'late',
+            inWhoType: 'mom',
+            inWhoCustom: '',
+            outType: '4pm',
             directTime: '17:00',
-            whoType: 'mom',                         // 'mom' | 'dad' | 'custom'
-            whoCustom: ''
+            outWhoType: 'mom',
+            outWhoCustom: ''
           }));
         } else {
           // Migrate previously saved weeks safely
           weeks[k].forEach((item) => {
-            if (!item.whoType) item.whoType = 'mom';
-            if (item.whoCustom == null) item.whoCustom = '';
+            if (!item.inWhoType) item.inWhoType = 'mom';
+            if (item.inWhoCustom == null) item.inWhoCustom = '';
+            if (!item.outWhoType) item.outWhoType = item.whoType || 'mom';
+            if (item.outWhoCustom == null) item.outWhoCustom = item.whoCustom || '';
           });
         }
         return weeks[k];
@@ -704,11 +753,14 @@
         return `직접 ${item.directTime || '17:00'}`;
       }
 
-      function whoLabel(item) {
-        if (item.off) return '-';
-        if (item.whoType === 'dad') return '아빠';
-        if (item.whoType === 'custom') return (item.whoCustom || '').trim() || '직접입력';
+      function whoText(type, custom) {
+        if (type === 'dad') return '아빠';
+        if (type === 'custom') return (custom || '').trim() || '직접입력';
         return '엄마';
+      }
+
+      function whoClass(type) {
+        return type === 'dad' ? 'b-dad' : type === 'custom' ? 'b-custom' : 'b-mom';
       }
 
       function renderTable() {
@@ -725,27 +777,25 @@
           if (item.off) {
             tr.innerHTML = `
               <td class="td-day">${fmtMD(d)}(${DOW[d.getDay()]})</td>
-              <td colspan="3"><span class="badge b-off">휴원 · 미등원</span></td>
+              <td colspan="2"><span class="badge b-off">휴원 · 미등원</span></td>
             `;
           } else {
             const inBadge = item.inType === 'early'
               ? '<span class="badge b-early">빠른 07:55</span>'
               : '<span class="badge b-late">늦은 08:27</span>';
+            const inWhoBadge = `<span class="badge ${whoClass(item.inWhoType)}">${esc(whoText(item.inWhoType, item.inWhoCustom))}</span>`;
 
             const outBadge = item.outType === '4pm'
               ? '<span class="badge b-p4">4시 하원</span>'
               : item.outType === '6pm'
                 ? '<span class="badge b-p6">6시 하원</span>'
                 : `<span class="badge b-direct">직접 ${item.directTime || '17:00'}</span>`;
-
-            const whoCls = item.whoType === 'dad' ? 'b-dad' : item.whoType === 'custom' ? 'b-custom' : 'b-mom';
-            const whoBadge = `<span class="badge ${whoCls}">${esc(whoLabel(item))}</span>`;
+            const outWhoBadge = `<span class="badge ${whoClass(item.outWhoType)}">${esc(whoText(item.outWhoType, item.outWhoCustom))}</span>`;
 
             tr.innerHTML = `
               <td class="td-day">${fmtMD(d)}(${DOW[d.getDay()]})</td>
-              <td>${inBadge}</td>
-              <td>${outBadge}</td>
-              <td>${whoBadge}</td>
+              <td><div class="cell-stack">${inBadge}${inWhoBadge}</div></td>
+              <td><div class="cell-stack">${outBadge}${outWhoBadge}</div></td>
             `;
           }
           tbody.appendChild(tr);
@@ -784,45 +834,60 @@
               </button>
             </div>
 
-            <div class="opt-row">
-              <span class="opt-label">등원</span>
-              <div class="btn-group">
-                <button type="button" class="pill-btn ${item.inType === 'early' ? 'on-early' : ''}" data-day="${i}" data-in="early">빠른 07:55</button>
-                <button type="button" class="pill-btn ${item.inType === 'late' ? 'on-late' : ''}" data-day="${i}" data-in="late">늦은 08:27</button>
+            <div class="opt-group">
+              <div class="opt-row">
+                <span class="opt-label">등원</span>
+                <div class="btn-group">
+                  <button type="button" class="pill-btn ${item.inType === 'early' ? 'on-early' : ''}" data-day="${i}" data-in="early">빠른 07:55</button>
+                  <button type="button" class="pill-btn ${item.inType === 'late' ? 'on-late' : ''}" data-day="${i}" data-in="late">늦은 08:27</button>
+                </div>
               </div>
+              <div class="opt-row">
+                <span class="opt-label">담당</span>
+                <div class="btn-group">
+                  <button type="button" class="pill-btn ${item.inWhoType === 'mom' ? 'on-mom' : ''}" data-day="${i}" data-inwho="mom">엄마</button>
+                  <button type="button" class="pill-btn ${item.inWhoType === 'dad' ? 'on-dad' : ''}" data-day="${i}" data-inwho="dad">아빠</button>
+                  <button type="button" class="pill-btn ${item.inWhoType === 'custom' ? 'on-custom' : ''}" data-day="${i}" data-inwho="custom">직접입력</button>
+                </div>
+              </div>
+              ${item.inWhoType === 'custom' ? `
+                <div class="who-custom-wrap">
+                  <span>등원 담당</span>
+                  <input type="text" class="who-custom-input" data-inwhocustom="${i}" placeholder="예: 할머니, 할아버지, 이모" value="${esc(item.inWhoCustom)}" maxlength="12" />
+                </div>
+              ` : ''}
             </div>
 
-            <div class="opt-row">
-              <span class="opt-label">하원</span>
-              <div class="btn-group">
-                <button type="button" class="pill-btn ${item.outType === '4pm' ? 'on-p4' : ''}" data-day="${i}" data-out="4pm">4시</button>
-                <button type="button" class="pill-btn ${item.outType === '6pm' ? 'on-p6' : ''}" data-day="${i}" data-out="6pm">6시</button>
-                <button type="button" class="pill-btn ${item.outType === 'direct' ? 'on-direct' : ''}" data-day="${i}" data-out="direct">직접하원</button>
+            <div class="opt-group">
+              <div class="opt-row">
+                <span class="opt-label">하원</span>
+                <div class="btn-group">
+                  <button type="button" class="pill-btn ${item.outType === '4pm' ? 'on-p4' : ''}" data-day="${i}" data-out="4pm">4시</button>
+                  <button type="button" class="pill-btn ${item.outType === '6pm' ? 'on-p6' : ''}" data-day="${i}" data-out="6pm">6시</button>
+                  <button type="button" class="pill-btn ${item.outType === 'direct' ? 'on-direct' : ''}" data-day="${i}" data-out="direct">직접하원</button>
+                </div>
               </div>
+              ${item.outType === 'direct' ? `
+                <div class="direct-time-wrap">
+                  <span>하원 시간</span>
+                  <input type="time" class="direct-time-input" data-dtime="${i}" value="${item.directTime || '17:00'}" />
+                </div>
+              ` : ''}
+              <div class="opt-row">
+                <span class="opt-label">담당</span>
+                <div class="btn-group">
+                  <button type="button" class="pill-btn ${item.outWhoType === 'mom' ? 'on-mom' : ''}" data-day="${i}" data-outwho="mom">엄마</button>
+                  <button type="button" class="pill-btn ${item.outWhoType === 'dad' ? 'on-dad' : ''}" data-day="${i}" data-outwho="dad">아빠</button>
+                  <button type="button" class="pill-btn ${item.outWhoType === 'custom' ? 'on-custom' : ''}" data-day="${i}" data-outwho="custom">직접입력</button>
+                </div>
+              </div>
+              ${item.outWhoType === 'custom' ? `
+                <div class="who-custom-wrap">
+                  <span>하원 담당</span>
+                  <input type="text" class="who-custom-input" data-outwhocustom="${i}" placeholder="예: 할머니, 할아버지, 이모" value="${esc(item.outWhoCustom)}" maxlength="12" />
+                </div>
+              ` : ''}
             </div>
-
-            ${item.outType === 'direct' ? `
-              <div class="direct-time-wrap">
-                <span>하원 시간</span>
-                <input type="time" class="direct-time-input" data-dtime="${i}" value="${item.directTime || '17:00'}" />
-              </div>
-            ` : ''}
-
-            <div class="opt-row">
-              <span class="opt-label">담당</span>
-              <div class="btn-group">
-                <button type="button" class="pill-btn ${item.whoType === 'mom' ? 'on-mom' : ''}" data-day="${i}" data-who="mom">엄마</button>
-                <button type="button" class="pill-btn ${item.whoType === 'dad' ? 'on-dad' : ''}" data-day="${i}" data-who="dad">아빠</button>
-                <button type="button" class="pill-btn ${item.whoType === 'custom' ? 'on-custom' : ''}" data-day="${i}" data-who="custom">직접입력</button>
-              </div>
-            </div>
-
-            ${item.whoType === 'custom' ? `
-              <div class="who-custom-wrap">
-                <span>하원 담당</span>
-                <input type="text" class="who-custom-input" data-whocustom="${i}" placeholder="예: 할머니, 할아버지, 이모" value="${esc(item.whoCustom)}" maxlength="12" />
-              </div>
-            ` : ''}
           `;
           list.appendChild(box);
         }
@@ -840,7 +905,9 @@
             lines.push(`• ${fmtMD(d)}(${DOW[d.getDay()]}) 휴원`);
           } else {
             const inTxt = item.inType === 'early' ? '07:55(빠른)' : '08:27(늦은)';
-            lines.push(`• ${fmtMD(d)}(${DOW[d.getDay()]}) 등원 ${inTxt} / ${outLabel(item)} (${whoLabel(item)})`);
+            const inWho = whoText(item.inWhoType, item.inWhoCustom);
+            const outWho = whoText(item.outWhoType, item.outWhoCustom);
+            lines.push(`• ${fmtMD(d)}(${DOW[d.getDay()]}) 등원 ${inTxt} ${inWho} / ${outLabel(item)} ${outWho}`);
           }
         }
         return lines.join('\n');
@@ -897,15 +964,27 @@
         ctx.fillStyle = '#cbd5e1'; ctx.font = `600 20px ${font}`;
         ctx.fillText(rangeText(), 56, 118);
 
-        // Column headers (4 columns: 날짜 | 등원 | 하원 | 담당)
+        // Column headers (3 columns: 날짜 | 등원 | 하원)
         const yHead = 186;
         ctx.fillStyle = '#f1f5f9';
         ctx.fillRect(48, 158, W - 96, 44);
         ctx.fillStyle = '#475569'; ctx.font = `800 19px ${font}`; ctx.textAlign = 'center';
-        ctx.fillText('날짜', 126, yHead);
-        ctx.fillText('등원', 326, yHead);
-        ctx.fillText('하원', 538, yHead);
-        ctx.fillText('하원 담당', 728, yHead);
+        ctx.fillText('날짜', 118, yHead);
+        ctx.fillText('등원 (시간 · 담당)', 344, yHead);
+        ctx.fillText('하원 (시간 · 담당)', 664, yHead);
+
+        function drawWhoBadge(x, yPos, w, type, custom) {
+          drawRR(ctx, x, yPos, w, 44, 22);
+          if (type === 'dad') {
+            ctx.fillStyle = '#f0f9ff'; ctx.fill(); ctx.strokeStyle = '#7dd3fc'; ctx.stroke(); ctx.fillStyle = '#0284c7';
+          } else if (type === 'custom') {
+            ctx.fillStyle = '#fffbeb'; ctx.fill(); ctx.strokeStyle = '#fcd34d'; ctx.stroke(); ctx.fillStyle = '#b45309';
+          } else {
+            ctx.fillStyle = '#fdf2f8'; ctx.fill(); ctx.strokeStyle = '#f9a8d4'; ctx.stroke(); ctx.fillStyle = '#db2777';
+          }
+          ctx.font = `800 19px ${font}`;
+          ctx.fillText(whoText(type, custom), x + w / 2, yPos + 29);
+        }
 
         // 5 rows
         let y = 202;
@@ -918,23 +997,28 @@
             ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5; ctx.stroke();
           }
           ctx.fillStyle = '#0f172a'; ctx.font = `800 22px ${font}`; ctx.textAlign = 'center';
-          ctx.fillText(`${fmtMD(d)}(${DOW[d.getDay()]})`, 126, y + 50);
+          ctx.fillText(`${fmtMD(d)}(${DOW[d.getDay()]})`, 118, y + 50);
 
           if (item.off) {
-            drawRR(ctx, 396, y + 20, 240, 44, 22);
+            drawRR(ctx, 384, y + 20, 240, 44, 22);
             ctx.fillStyle = '#f1f5f9'; ctx.fill();
             ctx.fillStyle = '#64748b'; ctx.font = `800 20px ${font}`;
-            ctx.fillText('휴원 · 미등원', 516, y + 49);
+            ctx.fillText('휴원 · 미등원', 504, y + 49);
           } else {
-            // In badge
-            drawRR(ctx, 228, y + 20, 196, 44, 22);
+            // In time + in who
+            drawRR(ctx, 198, y + 20, 172, 44, 22);
             ctx.fillStyle = item.inType === 'early' ? '#fff7ed' : '#eff6ff'; ctx.fill();
             ctx.strokeStyle = item.inType === 'early' ? '#fdba74' : '#93c5fd'; ctx.lineWidth = 1.5; ctx.stroke();
-            ctx.fillStyle = item.inType === 'early' ? '#ea580c' : '#2563eb'; ctx.font = `800 20px ${font}`;
-            ctx.fillText(item.inType === 'early' ? '빠른 07:55' : '늦은 08:27', 326, y + 49);
+            ctx.fillStyle = item.inType === 'early' ? '#ea580c' : '#2563eb'; ctx.font = `800 19px ${font}`;
+            ctx.fillText(item.inType === 'early' ? '빠른 07:55' : '늦은 08:27', 284, y + 49);
+            drawWhoBadge(378, y + 20, 112, item.inWhoType, item.inWhoCustom);
 
-            // Out badge
-            drawRR(ctx, 440, y + 20, 196, 44, 22);
+            // Subtle divider between 등원 and 하원
+            ctx.beginPath(); ctx.moveTo(504, y + 18); ctx.lineTo(504, y + 66);
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5; ctx.stroke();
+
+            // Out time + out who
+            drawRR(ctx, 518, y + 20, 172, 44, 22);
             if (item.outType === '4pm') {
               ctx.fillStyle = '#ecfdf5'; ctx.fill(); ctx.strokeStyle = '#6ee7b7'; ctx.stroke(); ctx.fillStyle = '#059669';
             } else if (item.outType === '6pm') {
@@ -942,20 +1026,9 @@
             } else {
               ctx.fillStyle = '#fff1f2'; ctx.fill(); ctx.strokeStyle = '#fda4af'; ctx.stroke(); ctx.fillStyle = '#be123c';
             }
-            ctx.font = `800 20px ${font}`;
-            ctx.fillText(outLabel(item), 538, y + 49);
-
-            // Who badge
-            drawRR(ctx, 652, y + 20, 152, 44, 22);
-            if (item.whoType === 'dad') {
-              ctx.fillStyle = '#f0f9ff'; ctx.fill(); ctx.strokeStyle = '#7dd3fc'; ctx.stroke(); ctx.fillStyle = '#0284c7';
-            } else if (item.whoType === 'custom') {
-              ctx.fillStyle = '#fffbeb'; ctx.fill(); ctx.strokeStyle = '#fcd34d'; ctx.stroke(); ctx.fillStyle = '#b45309';
-            } else {
-              ctx.fillStyle = '#fdf2f8'; ctx.fill(); ctx.strokeStyle = '#f9a8d4'; ctx.stroke(); ctx.fillStyle = '#db2777';
-            }
-            ctx.font = `800 20px ${font}`;
-            ctx.fillText(whoLabel(item), 728, y + 49);
+            ctx.font = `800 19px ${font}`;
+            ctx.fillText(outLabel(item), 604, y + 49);
+            drawWhoBadge(698, y + 20, 112, item.outWhoType, item.outWhoCustom);
           }
           y += rowH;
         }
@@ -1022,6 +1095,18 @@
           renderAll();
           return;
         }
+        const inWhoBtn = e.target.closest('[data-inwho]');
+        if (inWhoBtn) {
+          const dayIdx = Number(inWhoBtn.dataset.day);
+          data[dayIdx].inWhoType = inWhoBtn.dataset.inwho;
+          saveStore(weeks);
+          renderAll();
+          if (inWhoBtn.dataset.inwho === 'custom') {
+            const inp = document.querySelector(`[data-inwhocustom="${dayIdx}"]`);
+            if (inp) inp.focus();
+          }
+          return;
+        }
         const outBtn = e.target.closest('[data-out]');
         if (outBtn) {
           data[Number(outBtn.dataset.day)].outType = outBtn.dataset.out;
@@ -1029,14 +1114,14 @@
           renderAll();
           return;
         }
-        const whoBtn = e.target.closest('[data-who]');
-        if (whoBtn) {
-          const dayIdx = Number(whoBtn.dataset.day);
-          data[dayIdx].whoType = whoBtn.dataset.who;
+        const outWhoBtn = e.target.closest('[data-outwho]');
+        if (outWhoBtn) {
+          const dayIdx = Number(outWhoBtn.dataset.day);
+          data[dayIdx].outWhoType = outWhoBtn.dataset.outwho;
           saveStore(weeks);
           renderAll();
-          if (whoBtn.dataset.who === 'custom') {
-            const inp = document.querySelector(`[data-whocustom="${dayIdx}"]`);
+          if (outWhoBtn.dataset.outwho === 'custom') {
+            const inp = document.querySelector(`[data-outwhocustom="${dayIdx}"]`);
             if (inp) inp.focus();
           }
         }
@@ -1051,9 +1136,16 @@
           renderTable();
           return;
         }
-        const whoInp = e.target.closest('[data-whocustom]');
-        if (whoInp) {
-          data[Number(whoInp.dataset.whocustom)].whoCustom = whoInp.value;
+        const inWhoInp = e.target.closest('[data-inwhocustom]');
+        if (inWhoInp) {
+          data[Number(inWhoInp.dataset.inwhocustom)].inWhoCustom = inWhoInp.value;
+          saveStore(weeks);
+          renderTable();
+          return;
+        }
+        const outWhoInp = e.target.closest('[data-outwhocustom]');
+        if (outWhoInp) {
+          data[Number(outWhoInp.dataset.outwhocustom)].outWhoCustom = outWhoInp.value;
           saveStore(weeks);
           renderTable();
         }
